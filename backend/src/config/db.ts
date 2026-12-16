@@ -13,6 +13,7 @@ export async function connectDB(): Promise<typeof mongoose> {
     connectPromise = mongoose
       .connect(env.mongodbUri, {
         maxPoolSize: 10,
+        serverSelectionTimeoutMS: 5000,
       })
       .then((conn) => {
         isConnected = true;
