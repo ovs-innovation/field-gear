@@ -1,6 +1,5 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { SignJWT, jwtVerify } from "jose";
 import type { AdminRole } from "@field-gear/shared";
 import { env } from "../config/env";
 
@@ -22,9 +21,72 @@ export interface CustomerTokenPayload {
   type: "customer";
 }
 
-function getSecretBytes(kind: "admin" | "customer"): Uint8Array {
-  const secret = kind === "admin" ? env.adminJwtSecret : env.customerJwtSecret;
-  return new TextEncoder().encode(secret);
+function getSecretString(kind: "admin" | "customer"): string {
+  return kind === "admin" ? env.adminJwtSecret : env.customerJwtSecret;
+}
+
+function toBase64Url(input: string | Buffer): string {
+  return Buffer.from(input)
+    .toString("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+}
+
+function fromBase64Url(input: string): Buffer {
+  const padded = input + "=".repeat((4 - (input.length % 4)) % 4);
+  return Buffer.from(padded.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+}
+
+function signHs256Jwt(
+  payload: Record<string, unknown>,
+  secret: string,
+  ttlSeconds: number
+): string {
+  const now = Math.floor(Date.now() / 1000);
+  const headerPart = toBase64Url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const payloadPart = toBase64Url(
+    JSON.stringify({ ...payload, iat: now, exp: now + ttlSeconds })
+  );
+  const signingInput = `${headerPart}.${payloadPart}`;
+  const sig = crypto
+    .createHmac("sha256", secret)
+    .update(signingInput)
+    .digest();
+  return `${signingInput}.${toBase64Url(sig)}`;
+}
+
+function verifyHs256Jwt<T extends object>(
+  token: string,
+  secret: string
+): T | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const [headerPart, payloadPart, sigPart] = parts;
+    const header = JSON.parse(fromBase64Url(headerPart).toString("utf8")) as {
+      alg?: string;
+    };
+    if (header.alg !== "HS256") return null;
+
+    const expectedSig = crypto
+      .createHmac("sha256", secret)
+      .update(`${headerPart}.${payloadPart}`)
+      .digest();
+    const providedSig = fromBase64Url(sigPart);
+    if (expectedSig.length !== providedSig.length) return null;
+    if (!crypto.timingSafeEqual(expectedSig, providedSig)) return null;
+
+    const payload = JSON.parse(
+      fromBase64Url(payloadPart).toString("utf8")
+    ) as T & { exp?: number };
+    if (typeof payload.exp === "number" && payload.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -56,43 +118,38 @@ export function hashResetToken(rawToken: string): string {
 export async function signAdminToken(
   payload: Omit<AdminTokenPayload, "type">
 ): Promise<string> {
-  return new SignJWT({ ...payload, type: "admin" })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("12h")
-    .sign(getSecretBytes("admin"));
+  return signHs256Jwt(
+    { ...payload, type: "admin" },
+    getSecretString("admin"),
+    60 * 60 * 12
+  );
 }
 
 export async function verifyAdminToken(
   token: string
 ): Promise<AdminTokenPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, getSecretBytes("admin"));
-    if (payload.type !== "admin" || !payload.sub) return null;
-    return payload as unknown as AdminTokenPayload;
-  } catch {
-    return null;
-  }
+  const payload = verifyHs256Jwt<AdminTokenPayload>(token, getSecretString("admin"));
+  if (!payload || payload.type !== "admin" || !payload.sub) return null;
+  return payload;
 }
 
 export async function signCustomerToken(
   payload: Omit<CustomerTokenPayload, "type">
 ): Promise<string> {
-  return new SignJWT({ ...payload, type: "customer" })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("7d")
-    .sign(getSecretBytes("customer"));
+  return signHs256Jwt(
+    { ...payload, type: "customer" },
+    getSecretString("customer"),
+    60 * 60 * 24 * 7
+  );
 }
 
 export async function verifyCustomerToken(
   token: string
 ): Promise<CustomerTokenPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, getSecretBytes("customer"));
-    if (payload.type !== "customer" || !payload.sub) return null;
-    return payload as unknown as CustomerTokenPayload;
-  } catch {
-    return null;
-  }
+  const payload = verifyHs256Jwt<CustomerTokenPayload>(
+    token,
+    getSecretString("customer")
+  );
+  if (!payload || payload.type !== "customer" || !payload.sub) return null;
+  return payload;
 }
