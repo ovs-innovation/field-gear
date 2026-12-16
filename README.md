@@ -6,13 +6,20 @@
 
 ---
 
+## Live Applications
+
+- **Website (Customer Storefront):** https://field-gear-frontend.vercel.app
+- **Admin Dashboard:** https://field-gear-admin.vercel.app
+
+---
+
 ## Architecture Overview
 
 | Workspace | Package Name | Port | Stack | Responsibility |
 | :--- | :--- | :--- | :--- | :--- |
 | `frontend/` | `@field-gear/frontend` | `3000` | Next.js (App Router), React, TypeScript, Tailwind CSS, Framer Motion, Fabric.js, Zustand, React Hook Form | Public storefront, 12-section homepage, 9 "We Deliver" divisions, product catalogue & details, Fabric.js 2D Kit Designer, Team Kit Builder, enquiry submission, customer portal, contact page |
 | `admin/` | `@field-gear/admin` | `3001` | Next.js (App Router), React, TypeScript, Tailwind CSS, Framer Motion | Private administration dashboard with Edge JWT session guard, all 19 management modules, independent product visibility/price toggles, enquiry workflow, PDF quotation generator & dispatcher |
-| `backend/` | `@field-gear/backend` | `5000` | Node.js, Express.js, TypeScript, MongoDB, Mongoose, Zod, `jose`, `bcryptjs`, `multer`, `pdf-lib`, `nodemailer` | Exclusive MongoDB database access, REST APIs, role-based authentication, server-side `showPrice` enforcement, media upload handling, PDF quotation rendering, seeding |
+| `backend/` | `@field-gear/backend` | `5000` | Node.js, Express.js, TypeScript, MongoDB, Mongoose, Zod, Node `crypto` HS256 JWT, `bcryptjs`, `multer`, `pdf-lib`, `nodemailer` | Exclusive MongoDB database access, REST APIs, role-based authentication, server-side `showPrice` enforcement, media upload handling, PDF quotation rendering, seeding |
 | `shared/` | `@field-gear/shared` | — | TypeScript, Zod | Shared TypeScript interfaces, constants (brand palette, currencies, kit designer patterns, garment silhouettes, enquiry/quotation statuses), and Zod validation schemas |
 | `storage/` | — | — | Local / Cloud fallback directory | Local uploaded assets (`storage/uploads/`) served via `/api/media/...` in development (`MEDIA_STORAGE_PROVIDER=local`) |
 
