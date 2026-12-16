@@ -1,0 +1,31 @@
+{
+  "name": "field-gear-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend",
+    "admin"
+  ],
+  "scripts": {
+    "dev": "concurrently -n backend,frontend,admin -c yellow,cyan,magenta \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:admin\"",
+    "dev:backend": "npm run dev --workspace=@field-gear/backend",
+    "dev:frontend": "npm run dev --workspace=@field-gear/frontend",
+    "dev:admin": "npm run dev --workspace=@field-gear/admin",
+    "build:shared": "npm run build --workspace=@field-gear/shared",
+    "build:backend": "npm run build --workspace=@field-gear/backend",
+    "build:frontend": "npm run build --workspace=@field-gear/frontend",
+    "build:admin": "npm run build --workspace=@field-gear/admin",
+    "build": "npm run build:shared && npm run build:backend && npm run build:frontend && npm run build:admin",
+    "start:backend": "npm run start --workspace=@field-gear/backend",
+    "start:frontend": "npm run start --workspace=@field-gear/frontend",
+    "start:admin": "npm run start --workspace=@field-gear/admin",
+    "start": "concurrently -n backend,frontend,admin -c yellow,cyan,magenta \"npm run start:backend\" \"npm run start:frontend\" \"npm run start:admin\"",
+    "seed": "npm run build:shared && npm run seed --workspace=@field-gear/backend",
+    "typecheck": "npm run typecheck --workspace=@field-gear/shared && npm run typecheck --workspace=@field-gear/backend && npm run typecheck --workspace=@field-gear/frontend && npm run typecheck --workspace=@field-gear/admin"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
