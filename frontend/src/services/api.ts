@@ -12,9 +12,16 @@ export function getClientApiBase(): string {
       return process.env.NEXT_PUBLIC_API_URL.replace(
         "localhost",
         window.location.hostname
-      );
+      ).replace(/\/$/, "");
     }
-    return `http://${window.location.hostname}:5000`;
+    if (
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1"
+    ) {
+      return `http://${window.location.hostname}:5000`;
+    }
+    // Use Next.js same-origin /api rewrite in deployed environments
+    return "";
   }
   return getServerApiBase();
 }

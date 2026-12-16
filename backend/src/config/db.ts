@@ -2,15 +2,27 @@ import mongoose from "mongoose";
 import { env } from "../config/env";
 
 let isConnected = false;
+let connectPromise: Promise<typeof mongoose> | null = null;
 
 export async function connectDB(): Promise<typeof mongoose> {
   if (isConnected && mongoose.connection.readyState === 1) {
     return mongoose;
   }
 
-  await mongoose.connect(env.mongodbUri, {
-    maxPoolSize: 10,
-  });
-  isConnected = true;
-  return mongoose;
+  if (!connectPromise) {
+    connectPromise = mongoose
+      .connect(env.mongodbUri, {
+        maxPoolSize: 10,
+      })
+      .then((conn) => {
+        isConnected = true;
+        return conn;
+      })
+      .catch((err) => {
+        connectPromise = null;
+        throw err;
+      });
+  }
+
+  return connectPromise;
 }

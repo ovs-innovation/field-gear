@@ -4,9 +4,16 @@ export function getClientApiBase(): string {
       return process.env.NEXT_PUBLIC_API_URL.replace(
         "localhost",
         window.location.hostname
-      );
+      ).replace(/\/$/, "");
     }
-    return `http://${window.location.hostname}:5000`;
+    if (
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1"
+    ) {
+      return `http://${window.location.hostname}:5000`;
+    }
+    // Use Next.js same-origin /api rewrite in deployed environments
+    return "";
   }
   return (
     process.env.BACKEND_INTERNAL_URL ||
@@ -26,13 +33,24 @@ export function resolveMediaUrl(url?: string | null): string {
     return url;
   }
   if (url.startsWith("/media/")) {
-    if (typeof window !== "undefined") {
-      const base =
-        process.env.NEXT_PUBLIC_FRONTEND_URL ||
-        `http://${window.location.hostname}:3000`;
-      return `${base.replace("localhost", window.location.hostname)}${url}`;
+    const publicSite = process.env.NEXT_PUBLIC_FRONTEND_URL;
+    if (publicSite) {
+      const normalized =
+        typeof window !== "undefined"
+          ? publicSite.replace("localhost", window.location.hostname)
+          : publicSite;
+      return `${normalized.replace(/\/$/, "")}${url}`;
     }
-    return `${process.env.NEXT_PUBLIC_FRONTEND_URL || "http://localhost:3000"}${url}`;
+    if (typeof window !== "undefined") {
+      if (
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1"
+      ) {
+        return `http://${window.location.hostname}:3000${url}`;
+      }
+      return url;
+    }
+    return `http://localhost:3000${url}`;
   }
   if (url.startsWith("/api/")) {
     return adminApiUrl(url);
